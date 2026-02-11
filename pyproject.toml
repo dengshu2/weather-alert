@@ -1,0 +1,10 @@
+[project]
+name = "weather-alert"
+version = "0.1.0"
+description = "Add your description here"
+requires-python = ">=3.13"
+dependencies = [
+    "cryptography>=46.0.4",
+    "httpx>=0.28.1",
+    "pyjwt>=2.11.0",
+]

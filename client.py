@@ -45,30 +45,39 @@ class WeatherClient:
         )
         return token
 
-    def fetch_weather(self, days: str = "3d", lang: str = "zh") -> Dict:
-        """
-        Fetches daily weather forecast.
-        days: e.g., '3d', '7d', '15d'
-        """
+    def _get(self, endpoint: str, params: Dict) -> Dict:
+        """Generic GET request with JWT auth."""
         token = self.generate_token()
-        url = f"https://{self.config.host}/v7/weather/{days}"
-
-        params = {
-            "location": self.config.location_id,
-            "lang": lang,
-        }
-        headers = {
-            "Authorization": f"Bearer {token}",
-        }
+        url = f"https://{self.config.host}{endpoint}"
+        headers = {"Authorization": f"Bearer {token}"}
 
         try:
             response = httpx.get(url, params=params, headers=headers)
             response.raise_for_status()
             return response.json()
         except httpx.HTTPStatusError as e:
-            # Return error dict or raise depending on preference.
-            # Here we preserve original behavior of returning dict but maybe we want to log error.
-             return {"code": str(e.response.status_code), "message": str(e)}
+            return {"code": str(e.response.status_code), "message": str(e)}
         except httpx.RequestError as e:
-             return {"code": "network_error", "message": str(e)}
+            return {"code": "network_error", "message": str(e)}
+
+    def fetch_weather_daily(self, days: str = "3d", lang: str = "zh") -> Dict:
+        """Fetches daily weather forecast (3d, 7d, 15d)."""
+        return self._get(f"/v7/weather/{days}", {"location": self.config.location_id, "lang": lang})
+
+    def fetch_weather_now(self, lang: str = "zh") -> Dict:
+        """Fetches real-time weather."""
+        return self._get("/v7/weather/now", {"location": self.config.location_id, "lang": lang})
+
+    def fetch_indices(self, days: str = "1d", lang: str = "zh") -> Dict:
+        """Fetches weather indices (1d, 3d)."""
+        return self._get(f"/v7/indices/{days}", {"location": self.config.location_id, "lang": lang, "type": "1,3,2"}) # 1:Sport, 3:Dressing, 2:CarWash
+
+    def fetch_weather_hourly(self, hours: str = "24h", lang: str = "zh") -> Dict:
+        """Fetches hourly weather forecast (24h, 72h, 168h)."""
+        return self._get(f"/v7/weather/{hours}", {"location": self.config.location_id, "lang": lang})
+
+    def fetch_air_quality(self, lat: str, lon: str, lang: str = "zh") -> Dict:
+        """Fetches real-time air quality using lat/lon."""
+        # Note: Air quality uses a different path structure
+        return self._get(f"/airquality/v1/current/{lat}/{lon}", {"lang": lang})
 

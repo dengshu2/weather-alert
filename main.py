@@ -108,14 +108,66 @@ def main():
         print(f"❌ Initialization failed: {e}")
         return
 
-    print(f"📡 Fetching weather data for LocationID: {config.location_id}...")
-    try:
-        data = client.fetch_weather(days=args.days, lang=args.lang)
-        print(f"📥 API Response Code: {data.get('code')}\n")
-        display_weather(data)
+    # Init Location Manager to get details (lat/lon) for Air Quality
+    manager = LocationManager()
+    location_details = manager.get_location_by_id(location_id)
 
-    except Exception as e:
-        print(f"❌ An error occurred: {e}")
+    if location_details:
+        print(f"📍 Location: {location_details.get('Location_Name_ZH')} ({location_details.get('Location_Name_EN')})")
+        lat, lon = location_details.get("Latitude"), location_details.get("Longitude")
+    else:
+        print(f"📍 Location ID: {location_id} (Details not found in local DB)")
+        lat, lon = None, None
+
+    # Fetch Data
+    print("\n📡 Fetching Weather Data...")
+
+    # 1. Real-time
+    now = client.fetch_weather_now(lang=args.lang).get("now", {})
+    if now:
+        print(f"🌡  Now: {now['temp']}°C ({now['text']}) | 🌬 {now['windDir']} {now['windScale']}L | 💧 Hum: {now['humidity']}%")
+
+    # 2. Air Quality (requires lat/lon)
+    if lat and lon:
+        aqi_data = client.fetch_air_quality(lat, lon, lang=args.lang)
+        # Air Quality API might not return 'code' on success, or return it in different place?
+        # Our _get wrapper returns 'code' on HTTP error.
+
+        # If there is a code and it's not 200, report error.
+        code = aqi_data.get("code")
+        if code and code != "200":
+             print(f"❌ Failed to fetch AQI: {code}")
+        else:
+            # Assume success if no code (API quirk) or code is 200.
+            indexes = aqi_data.get("indexes", [])
+            if indexes:
+                main_aqi = indexes[0]
+                primary = main_aqi.get('primaryPollutant') or {}
+                print(f"🍃 AQI: {main_aqi.get('aqi', 'N/A')} ({main_aqi.get('category', 'N/A')}) - {primary.get('name', 'N/A')}")
+            else:
+                # print(f"⚠️  No AQI data available (Response keys: {list(aqi_data.keys())})")
+                pass
+
+
+    # 3. Hourly Forecast (Next 24h - showing simplified)
+    hourly_data = client.fetch_weather_hourly(hours="24h", lang=args.lang).get("hourly", [])
+    if hourly_data:
+        print(f"\n🕐 Hourly Forecast (Next 4h):")
+        for h in hourly_data[:4]:
+             print(f"   {h['fxTime'][11:16]} : {h['temp']}°C, {h['text']}")
+
+    # 4. Daily Forecast
+    daily_data = client.fetch_weather_daily(days=args.days, lang=args.lang)
+    if daily_data.get("code") == "200":
+         display_weather(daily_data)
+
+    # 5. Indices
+    indices_data = client.fetch_indices(days="1d", lang=args.lang).get("daily", [])
+    if indices_data:
+        print("🧴 Indices: " + " | ".join([f"{i['name']}: {i['category']}" for i in indices_data]))
+
+
+
 
 if __name__ == "__main__":
     main()

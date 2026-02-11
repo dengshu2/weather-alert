@@ -61,6 +61,15 @@ class LocationManager:
             return results[0].get("Location_ID")
         return None
 
+    def get_location_by_id(self, location_id: str) -> Optional[Dict]:
+        """
+        Get location details by Location ID.
+        """
+        for loc in self.locations:
+            if loc.get("Location_ID") == location_id:
+                return loc
+        return None
+
 if __name__ == "__main__":
     # Test the manager
     manager = LocationManager()

@@ -7,4 +7,5 @@ dependencies = [
     "cryptography>=46.0.4",
     "httpx>=0.28.1",
     "pyjwt>=2.11.0",
+    "python-dotenv>=1.2.1",
 ]
